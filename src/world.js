@@ -1322,6 +1322,7 @@ const UCL_2026_27_TEAMS = [
 ];
 
 const NAME_POOLS = {
+  br: { f: ['Gabriel','Caio','Renato','Murilo','Diego','Victor','Breno','Luan','Rafael','Ícaro','Bruno','Mateus','Pedro','Renan','Felipe'], l: ['Lopes','Ramos','Pereira','Siqueira','Santos','Barros','Araújo','Freitas','Farias','Pinto','Rezende','Nunes','Campos','Viana','Ribeiro','Rocha','Lima','Costa','Prado','Moreira'] },
   en: { f: ['Liam','Harry','Jack','Callum','Ben','Sam','Tom','Luke','Adam','Owen','Max','Ryan','Jake','Dan'], l: ['Clarke','Turner','Bennett','Hughes','Ward','Cooper','Brooks','Palmer','Shaw','Price','Wood','Reid','Bell','Hall'] },
   es: { f: ['Pablo','Carlos','Hugo','Adrián','Marcos','Javier','Álvaro','Iker','Sergio','Raúl','Mario','Lucas','Iván','Rubén'], l: ['García','Navarro','Serrano','Molina','Ortega','Castro','Rubio','Delgado','Romero','Suárez','Prieto','Gómez','Reyes','Cano'] },
   it: { f: ['Marco','Luca','Matteo','Davide','Andrea','Lorenzo','Simone','Filippo','Federico','Nicola','Giacomo','Riccardo'], l: ['Rizzi','Conti','Galli','Ferri','Pellegrini','Greco','Marchetti','Sartori','Lombardi','Moretti','De Luca','Costa'] },
@@ -1329,17 +1330,23 @@ const NAME_POOLS = {
   fr: { f: ['Lucas','Théo','Enzo','Hugo','Antoine','Mathis','Clément','Julien','Romain','Maxime','Bastien','Adrien','Kévin'], l: ['Moreau','Laurent','Simon','Michel','Lefebvre','Leroy','Roux','David','Bertrand','Morel','Fournier','Girard','Bonnet'] },
 };
 
+let rosterSeed=0
 function buildRoster(poolKey, baseOvr, stars = []) {
   const p = NAME_POOLS[poolKey] || NAME_POOLS.en;
   const out = [...stars];
   const needed = { GOL: 2, ZAG: 6, MEI: 6, ATA: 4 };
   out.forEach((pl) => { if (needed[pl[1]] > 0) needed[pl[1]]--; });
-  let seed = baseOvr * 17 + out.length * 13;
+  let seed = baseOvr * 17 + out.length * 13 + (++rosterSeed)*71;
+  const seen=new Set(stars.map(([name])=>name))
+  const surnames=[...p.l]
   const nextIdx = (len) => { seed = (seed * 31 + 7) % 10000; return seed % len; };
   ['GOL', 'ZAG', 'MEI', 'ATA'].forEach((pos) => {
     for (let i = 0; i < needed[pos]; i++) {
       const fn = p.f[nextIdx(p.f.length)];
-      const ln = p.l[nextIdx(p.l.length)];
+      if(!surnames.length)surnames.push(...p.l)
+      let ln=surnames.splice(nextIdx(surnames.length),1)[0]
+      if(seen.has(fn+' '+ln))ln=p.l.find(n=>!seen.has(fn+' '+n))||ln
+      seen.add(fn+' '+ln)
       const ovr = Math.max(66, Math.min(84, baseOvr - 3 + (nextIdx(7))));
       const age = 20 + (nextIdx(12));
       out.push([`${fn} ${ln}`, pos, ovr, age]);

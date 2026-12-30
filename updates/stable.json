@@ -2,7 +2,7 @@
   "app": "com.footnext.manager2027",
   "channel": "stable",
   "api": 1,
-  "version": "10.0.0",
-  "sha256": "c134840676a56fe581e8e5a54efe3caf98dad6b3b66c7199a52184b796600cd5",
-  "bytes": 895144
+  "version": "10.0.1",
+  "sha256": "802f6561203e7516d5fe25e0e3c2d5152b0cc9303d97fec9493ec9fe68247348",
+  "bytes": 902765
 }

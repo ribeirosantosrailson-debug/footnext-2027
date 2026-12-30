@@ -12,8 +12,8 @@ A engrenagem abre som, vibração, tema, qualidade gráfica, lances interativos 
 
 ## O que dá para jogar
 
-- Escolha um clube ou funde um novo na vaga de um dos participantes. Edite orçamento, estádio, uniformes, escudo e elenco.
-- Acompanhe a partida em campo 2D com perspectiva, duas câmeras, velocidade variável, até cinco trocas e decisões de chute. Ou simule usando o mesmo motor. Veja posse, finalizações, gols esperados, notas e reconstituições dos lances. O xG é uma estimativa interna do jogo.
+- Escolha um clube ou funde um novo na vaga de um dos participantes. Edite orçamento, estádio, três uniformes, escudo e elenco. O pré-jogo sugere uma combinação para distinguir as duas equipes.
+- Acompanhe a partida em campo 2D com perspectiva, duas câmeras, velocidade variável, até cinco trocas e decisões de chute. Ou simule usando o mesmo motor. Veja posse, finalizações, gols esperados, notas e reconstituições dos lances. Toque em uma finalização no mapa de chutes para rever a jogada. O xG é uma estimativa interna do jogo.
 - Ajuste formação, pressão, altura da defesa, velocidade, corredor, batedores e funções individuais. Converse com o elenco, faça promessas e acompanhe o efeito no vínculo.
 - Observe alvos, discuta contratos e negocie transferências com parcelas e bônus. Evolua as instalações, acompanhe as outras ligas e consulte o histórico do treinador.
 - Crie campeonatos paralelos com quatro ou seis participantes e convoque uma seleção. A nacionalidade inicial é inferida da liga do jogador e pode ser alterada no editor.

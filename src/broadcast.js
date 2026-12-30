@@ -4,8 +4,11 @@ function kickoff(f=roundFixture(),special=null){
   const rosters=[h,a].map(c=>`<div>${title(c.formation)}${lineup(c).sort((p,q)=>POS_ORDER[p.pos]-POS_ORDER[q.pos]).map(p=>`<div class="starter"><small>${p.pos}</small>${shortName(p.name)}</div>`).join('')}</div>`)
   layer('Pré-jogo',matchBanner(h,a,special?state.tournament.name:h.stadium)+
     btn('Iniciar partida','kick','','btn-primary wide')+
+    '<div id="kitSelect" class="kits"></div><p class="note" id="clash"></p>'+
     check('Controlar lances decisivos','decide',state.settings.interactive)+
     grid(...rosters),'close')
+  m.kitNumbers=[0,bestAway(h,a)];chooseKits(m)
+  handle('shirt',i=>{m.kitNumbers[i]=(m.kitNumbers[i]+1)%3;chooseKits(m)})
   handle('kick',()=>{
     state.settings.interactive=$('decide').checked
     liveMatch=m;SFX.whistle();liveScreen()
@@ -114,6 +117,7 @@ function paint(canvas,m,ball,t,cam){
     for(let k=0;k<=6;k++)path([point(x,.435+k*.13/6,cam?0:17),point(x-.026*d,.435+k*.13/6)],null,'#ffffff75',1)
     path([point(x,.435),point(x,.435,cam?0:17),point(x,.565,cam?0:17),point(x,.565)],null,'white',4)
   }
+  const uniforms=m.kits||[palette(m.clubs[0],0),palette(m.clubs[1],bestAway(...m.clubs))]
   const people=[]
   m.clubs.forEach((c,i)=>{
     const counters={GOL:0,ZAG:0,MEI:0,ATA:0}
@@ -131,7 +135,7 @@ function paint(canvas,m,ball,t,cam){
   if(nearest&&ball[0]>.04&&ball[0]<.96){nearest.x=ball[0]+(m.side?.015:-.015);nearest.y=ball[1]}
   g.lineCap='round'
   for(const {x,y,c,i,j,p,goalie} of people.sort((a,b)=>a.y-b.y)){
-    const [u,v]=point(x,y),shade=goalie?'#ffbf39':i&&m.clubs[0].primary===c.primary?c.secondary:c.primary
+    const kit=uniforms[i], [u,v]=point(x,y),shade=goalie?'#ffbf39':kit.primary
     oval(u+3,v+2,12,4,'#02150c60')
     if(cam){
       oval(u,v,12,12,'#fff');oval(u,v,10,10,shade)
@@ -141,11 +145,16 @@ function paint(canvas,m,ball,t,cam){
       g.save();g.translate(u,v);g.scale((i?-1:1)*(.77+y*.4),.77+y*.4)
       const stride=Math.sin(t*10+j*3)*5
       for(const k of [-1,1]){
-        path([[k*2,-12],[k*stride,-6],[k*(stride-1),-1]],null,c.secondary,4)
+        path([[k*2,-12],[k*stride,-6],[k*(stride-1),-1]],null,kit.secondary,4)
         path([[k*4,-21],[-k*stride,-17],[-k*stride+1,-13]],null,shade,4)
       }
       path([[-5,-23],[5,-23],[4,-11],[-4,-11],[-5,-23]],shade,'#ffffffbd',1)
-      if(['stripes','half','sash'].includes(c.style))path([[-3,-22],[2,-12]],null,c.secondary,3)
+      if(!goalie){
+        if(kit.style==='stripes')for(const x of [-2,2])path([[x,-22],[x,-12]],null,kit.secondary,2)
+        if(kit.style==='hoops')for(const y of [-20,-15])path([[-4,y],[4,y]],null,kit.secondary,2)
+        if(kit.style==='half')path([[2,-22],[2,-12]],null,kit.secondary,4)
+        if(kit.style==='sash')path([[-3,-22],[3,-12]],null,kit.secondary,3)
+      }
       oval(1,-27,4.6,5,['#a46643','#ecb88b','#815237','#cf8957'][j%4]);oval(.2,-30,4.4,2.8,'#201915')
       g.restore()
     }
@@ -197,7 +206,8 @@ function matchReport(){
   layer('Fim de jogo',`<div class="feature recap"><div class="kicker">${best?('Craque do jogo  /  '+best.rating):'Resultado'}</div>
     <h2>${best?.name||''}</h2><strong>${r.a}  ${r.stats[0].goals} × ${r.stats[1].goals}  ${r.b}</strong></div>`+
     bars(r)+tip(`${team.goals>=team.xg?'Bom aproveitamento das chances.':'Treine a finalização.'} Torcida ${userClub().fans}% · Diretoria ${state.board.confidence}%`)+
-    title('Melhores momentos')+shown.map(s=>row(s.text,`${s.min}′  ·  xG ${s.xg.toFixed(2)}  ·  Rever lance`,'replay',r.chances.indexOf(s))).join('')+
+    shotMap(r)+title('Melhores momentos')+shown.map(s=>row(s.text,`${s.min}′  ·  xG ${s.xg.toFixed(2)}  ·  Rever lance`,'replay',r.chances.indexOf(s))).join('')+
+    '<details><summary>Todos os chutes ('+r.chances.length+')</summary>'+r.chances.map((s,i)=>row(s.text,s.min+'′  ·  xG '+s.xg.toFixed(2),'replay',i)).join('')+'</details>'+
     '<details><summary>Notas individuais</summary>'+r.ratings.map(p=>table(p.team+' · '+p.name,p.rating)).join('')+
     '</details>'+btn('Continuar','close','','btn-primary wide'))
 }
@@ -213,7 +223,7 @@ handle('replay',id=>{
     const t=((now-start)%3300)/1000
     const startPos=e.kind==='corner'?[e.side?.02:.98,.025]:[.5,.48]
     const p=t<1.8?startPos:e.at,q=t<1.8?e.at:e.end, mix=t<1.8?t/1.8:Math.min(1,(t-1.8)/.75)
-    paint(target,{clubs,side:e.side},p.map((v,i)=>v+(q[i]-v)*mix),t,0)
+    paint(target,{clubs,kits:r.kits,side:e.side},p.map((v,i)=>v+(q[i]-v)*mix),t,0)
     requestAnimationFrame(run)
   }
   run(start)

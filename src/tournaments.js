@@ -110,6 +110,7 @@ function tournamentResult(m){
     const win=team(t.points[0].id);t.winner=win.name
     if(t.kind==='clubs')getClub(win.id).cash+=t.prize
     if(win.controlled){
+      celebrate()
       if(t.kind==='nations')userClub().cash+=t.prize
       state.trophies.push({season:state.season,name:t.name+' · '+win.name})
     }

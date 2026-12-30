@@ -23,7 +23,7 @@ function readJSON(raw){
     assertData(!['__proto__','constructor','prototype'].includes(k))
     if(typeof v==='string')return v.replaceAll('<','‹').replaceAll('>','›').replaceAll('"','”')
     if(typeof v==='number')assertData(Number.isFinite(v))
-    if(['primary','secondary','accent','awayColor'].includes(k)&&v)assertData(/^#[0-9a-f]{3,8}$/i.test(v))
+    if(['primary','secondary','accent','awayColor','thirdColor'].includes(k)&&v)assertData(/^#[0-9a-f]{3,8}$/i.test(v))
     return v
   })
 }

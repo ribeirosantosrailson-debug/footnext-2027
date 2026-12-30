@@ -126,7 +126,7 @@ function record(m){
   const ratings=m.clubs.flatMap((c,i)=>c.players.filter(p=>m.minutes[p.id]).map(p=>({name:p.name,team:c.short,side:i,rating:m.ratings[p.id].toFixed(1)}))).sort((a,b)=>b.rating-a.rating)
   const teams=m.clubs.map(({plan,formation,players,style,primary,secondary})=>({plan,formation,style,primary,secondary,
     players:players.filter(p=>p.starter).map(({pos,role,starter})=>({pos,role,starter}))}))
-  return {teams,a:m.clubs[0].short,b:m.clubs[1].short,ratings,stats:m.stats,minutes:m.minutes,chances:m.chances,events:m.events,controlled:m.controlled}
+  return {teams,kits:m.kits,a:m.clubs[0].short,b:m.clubs[1].short,ratings,stats:m.stats,minutes:m.minutes,chances:m.chances,events:m.events,controlled:m.controlled}
 }
 function commitRound(m){
   if(!m.done||m.fixture?.played)return

@@ -86,7 +86,7 @@ function quickMods() {
       else if (act === 'board_100') { if (state.board) { state.board.confidence = 100; state.board.lowStreak = 0; state.board.lastMsg = 'Apoio total (Mod Menu).'; } showToast('Confiança da diretoria 100%!', 'success'); }
       else if (act === 'dm_max') { cl.medicalLevel = 5; showToast('Departamento Médico no Nível 5!', 'success'); }
       else if (act === 'stad_15k') { cl.capacity += 15000; showToast('Estádio ampliado +15.000 lugares!', 'success'); }
-      else if (act === 'clear_cards') { cl.players.forEach((p) => { p.yellows = 0; p.reds = 0; p.suspendedGames = 0; }); showToast('Cartões zerados!', 'success'); }
+      else if (act === 'clear_cards') { cl.players.forEach((p) => { p.yellows = 0; p._lastSuspY=0; p.redPending=false; p.reds = 0; p.suspendedGames = 0; }); showToast('Cartões zerados!', 'success'); }
       else if (act === 'force_offer') {
         const target = pick(cl.players.filter(p=>!p.loan));
         const buyers = state.clubs.filter((x) => x.id !== cl.id && x.cash >= 1000000);

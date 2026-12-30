@@ -17,14 +17,15 @@ handle('quick',quickMods)
 const clubNames=()=>Object.fromEntries([...state.clubs].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>[c.id,c.name]))
 const stripes={solid:'Liso',half:'Duas metades',stripes:'Listras',hoops:'Faixas',sash:'Diagonal'}
 function identity(c){
-  return grid(input('Nome do clube','clubName',c.name),input('Sigla','short',c.short),input('Cidade','city',c.city||c.state),
+  return '<div id="kitPreview" class="kits">'+renderCrest(c,39)+[0,1,2].map(i=>shirt(c,i)).join('')+'</div>'+grid(input('Nome do clube','clubName',c.name),input('Sigla','short',c.short),input('Cidade','city',c.city||c.state),
     input('Apelido','nick',c.nick||''),input('Estádio','arena',c.stadium),input('Treinador','coach',c.coach),
     input('Cor principal','primary',c.primary,'color'),input('Segunda cor','secondary',c.secondary,'color'),
+    input('Camisa 2','awayColor',altKit(c),'color'),input('Camisa 3','thirdColor',c.thirdColor||'#57e2b2','color'),
     select('Escudo e camisa','pattern',stripes,c.style),select('Formato','crest',{classic:'Clássico',round:'Circular',diamond:'Diamante'},c.crest))+
     input('História do clube','bio',c.bio||'')
 }
 function setIdentity(c){
-  for(const key of ['short','city','nick','primary','secondary','coach','crest','bio'])c[key]=val(key)
+  for(const key of ['short','city','nick','primary','secondary','awayColor','thirdColor','coach','crest','bio'])c[key]=val(key)
   c.short=c.short.toUpperCase().slice(0,3)||'FC';c.name=val('clubName')||'Meu clube';c.stadium=val('arena')||'Arena';c.style=val('pattern')
 }
 handle('editClub',(id)=>{
@@ -173,7 +174,7 @@ handle('challenge',v=>{
 })
 handle('kits',()=>layer('Pacotes de dados',tip('Transfira identidade, uniformes, treinadores e elencos entre carreiras. A importação mantém a tabela e só é permitida antes da primeira rodada.')+
   btn('Exportar pacote','pack','','btn-primary wide')+btn('Importar pacote','loadKit','','btn-secondary wide'),'mod'))
-handle('pack',()=>exportJSON({format:'FN1',clubs:state.clubs.map(({id,name,city,short,coach,nick,primary,secondary,crest,style,stadium,players})=>({id,name,city,short,coach,nick,primary,secondary,crest,style,stadium,
+handle('pack',()=>exportJSON({format:'FN1',clubs:state.clubs.map(({id,name,city,short,coach,nick,primary,secondary,awayColor,thirdColor,crest,style,stadium,players})=>({id,name,city,short,coach,nick,primary,secondary,awayColor,thirdColor,crest,style,stadium,
   players:players.map(({name,pos,ovr,age,nation,potential})=>({name,pos,ovr,age,nation,potential}))}))},'footnext-clubes.json'))
 handle('loadKit',()=>{importingKit=true;$('importFileInput').click()})
 function importKit(pack){
@@ -185,7 +186,7 @@ function importKit(pack){
     const c=copy.clubs.find(c=>c.id===item.id)
     assertData(c&&!ids.has(c.id)&&item.players.length>=11&&item.players.length<=100)
     ids.add(c.id)
-    for(const k of ['name','city','short','coach','nick','primary','secondary','crest','style','stadium'])if(item[k])c[k]=clean(item[k])
+    for(const k of ['name','city','short','coach','nick','primary','secondary','awayColor','thirdColor','crest','style','stadium'])if(item[k])c[k]=clean(item[k])
     c.players=item.players.map(v=>{
       assertData(Object.hasOwn(POS_ORDER,v.pos)&&v.age>=16&&v.age<=60&&v.ovr>0&&v.ovr<=99&&typeof v.name==='string')
       return {...makePlayer(clean(v.name),v.pos,Number(v.ovr),Number(v.age)),nation:clean(v.nation)||c.leagueId,potential:clamp(Number(v.potential)||v.ovr,v.ovr,99)}

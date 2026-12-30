@@ -7,7 +7,7 @@ function openSeasonEndModal() {
   const story=state.history[0]?.season===state.season?state.history[0]:seasonStory();
   saveGame();
   const wc = state.worldCups;
-  if (isUserChamp && window.confetti) confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+  if(isUserChamp && typeof celebrate==='function' && state.history.length===state.season)celebrate()
   const root = document.getElementById('modalRoot');
   root.classList.remove('hidden');
   root.innerHTML = `
