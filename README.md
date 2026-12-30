@@ -2,6 +2,17 @@
 
 Jogo de gestão de futebol em português para Android e navegador. A série 10 inclui seis ligas e 116 clubes. Os elencos e torneios são uma simulação a partir da base do projeto, com atletas reais e gerados. Os dados não representam uma lista oficial atualizada.
 
+## Atualização 10.1.0 · Campeonatos jogáveis
+
+**Na carreira**, use Início ou Liga → Calendário. A copa nacional e os torneios para os quais o clube se classificou entram entre as rodadas da liga. Escolha Acompanhar ou Simular a cada jogo. A Supercopa e o Mundial aparecem no fim da temporada para os classificados. Os comandos de avanço rápido dos mods continuam simulando as partidas até a data escolhida.
+
+- As chaves e os jogos que já tiveram resultado permanecem salvos. Novas copas nacionais incluem todos os clubes da liga. A fase preliminar define as últimas vagas nas oitavas.
+- Na primeira temporada, os participantes continentais vêm da base do jogo. Na temporada seguinte, as oito primeiras vagas brasileiras vão para a Libertadores e as seis seguintes para a Sul-Americana. Na Europa, a classificação de cada liga distribui as vagas já previstas na base.
+- No mata-mata, um empate leva aos pênaltis. Escolha a direção do chute e da defesa ou simule as cobranças.
+- **Jogar campeonato** abre o modo livre antes ou durante a carreira. São seis ligas, seis copas nacionais, Libertadores, Sul-Americana, Champions League, Supercopa e Mundial. Os clubes que só aparecem no cenário internacional recebem elencos simulados. No Mundial livre, você escolhe os quatro participantes.
+- Cada campeonato do modo livre tem um progresso próprio neste aparelho. Iniciar outra campanha da mesma competição substitui o progresso anterior após confirmação. Esses jogos não alteram o caixa ou os títulos da carreira e não estão no arquivo de exportação da carreira.
+- A versão 10.0.1 recebe o novo pacote pelo canal estável. Abra a engrenagem, toque em Verificar atualização e reabra o jogo depois do aviso. Nenhuma reinstalação é necessária.
+
 ## Começar a jogar
 
 Na primeira instalação da série 10, use o APK gerado em **Actions → FootNext Android → Artifacts** ou a versão HTML portátil em um navegador recente. A versão anterior do projeto ainda não possuía o cliente OTA.

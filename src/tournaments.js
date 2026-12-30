@@ -17,7 +17,7 @@ function cupClubs(){
 }
 handle('cups',()=>{
   const t=state.tournament
-  layer('Competições', (t?row(t.name,t.winner?'Campeão · '+t.winner:'Rodada '+(t.round+1),'cup'):'')+
+  layer('Competições', row('Jogar campeonato','Ligas, copas e torneios internacionais','championships')+(t?row(t.name,t.winner?'Campeão · '+t.winner:'Rodada '+(t.round+1),'cup'):'')+
     row('Criar campeonato','Clubes, participantes, calendário e prêmio','cupSetup','clubs')+
     row('Assumir uma seleção','Convoque e dispute a Copa das Nações','cupSetup','nations')+
     tip('Campeonatos paralelos usam uma cópia dos elencos a cada rodada. Não há desgaste no calendário principal. Um novo campeonato substitui o anterior.'))

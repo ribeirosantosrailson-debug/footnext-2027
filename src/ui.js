@@ -42,6 +42,7 @@ function renderSetup(){
     <div><b>${c.name}</b><small>${c.formation} · ${formatMoney(c.cash,l)}</small><small>${c.stadium} · ${c.capacity.toLocaleString('pt-BR')}</small></div><strong>${c.prestige}</strong></button>`).join('')}</div>`:
     `<div class="poster"><div class="kicker"><i></i> TEMPORADA 2027</div>
       <h1>FOOT<span>NEXT</span></h1><div class="posterBar">${LEAGUES.length} LIGAS<i></i>${REAL_CLUBS.length} CLUBES</div></div>
+      ${btn(icon('league')+' Jogar campeonato','championships','','btn-secondary wide freeLaunch')}
       ${latest?row('Continuar · '+latest.entry.clubName,'Rodada '+latest.entry.round+' · '+latest.entry.savedLabel,'continue') : ''}
       ${title('Escolha sua liga','NOVA CARREIRA')}
       <div class="leagues">${LEAGUES.map(lg=>`<button class="row" data-pick-league="${lg.id}" ${act('selectLeague',lg.id)}>${flag(lg.id)}
@@ -54,24 +55,26 @@ function matchBanner(h,a,label){
     <div>${renderCrest(h,55)}<b>${h.name}</b></div><strong>×</strong><div>${renderCrest(a,55)}<b>${a.name}</b></div></div></div>`
 }
 function renderHome(){
-  const c=userClub(),lg=currentLeague(),f=roundFixture(),h=f&&getClub(f.homeId),a=f&&getClub(f.awayId)
+  const c=userClub(),lg=currentLeague(),cup=careerFixture(),f=cup||roundFixture()
+  const h=f&&kitInfo(f.homeId),a=f&&kitInfo(f.awayId)
   const pos=getStandings().indexOf(c)+1, opp=h===c?a:h
   const exp=c.players.filter(p=>p.contract<=1).length
   const hurt=c.players.filter(p=>!canPlay(p)).length
   const need=state.incomingOffers.length
   const form=getRecentForm(c.id)
-  $('mainContent').innerHTML=`<div class="line topline"><div class="kicker"><i></i> ${f?'PRÓXIMO JOGO':'FIM DA TEMPORADA'}</div><b>${f?roundDateStr(lg,state.round,state.totalRounds):'T'+state.season}</b></div>
-    ${f?`<div class="fixture">${matchBanner(h,a,lg.name+'  /  RODADA '+(state.round+1))}
-      <div class="venue">${h.stadium}</div><div class="matchButtons"><button id="playMatchBtn" class="action btn-primary" data-fn="live">${icon('play',16)} Acompanhar</button>
+  $('mainContent').innerHTML=`<div class="line topline"><div class="kicker"><i></i> ${f?'PRÓXIMO JOGO':'FIM DA TEMPORADA'}</div><b>${cup?cup.phase:f?roundDateStr(lg,state.round,state.totalRounds):'T'+state.season}</b></div>
+    ${f?`<div class="fixture">${matchBanner(h,a,cup?cup.label:lg.name+'  /  RODADA '+(state.round+1))}
+      <div class="venue">${h.stadium||'Arena '+h.name}${cup?.ko?' · Mata-mata':''}</div><div class="matchButtons"><button id="playMatchBtn" class="action btn-primary" data-fn="live">${icon('play',16)} Acompanhar</button>
       <button id="simRoundBtn" class="action btn-secondary" data-fn="sim">${icon('bolt',16)} Simular</button></div></div>`:
       `<div class="feature story"><h2>${pos}º na ${lg.name}</h2>${btn('Encerrar temporada','end','','btn-primary wide')}</div>`}
     <div class="summary">${[['Posição',c.stats.p?pos+'º':'—'],['Pontos',c.stats.pts],['Força',calcTeamOvr(c)],['Torcida',c.fans+'%']].map(([k,v])=>`<div><strong>${v}</strong><span>${k}</span></div>`).join('')}</div>
     <div class="shortcuts">${[['plan','Tática','plan'],['squad','Escalação','nav','squad/pitch'],['trend','Planejar','planner'],['league','Legado','legacy']].map(([i,n,k,v])=>btn(icon(i)+n,k,v,'tool')).join('')}</div>
+    <div class="stack">${row('Jogar campeonato','Ligas, copas, Libertadores, Champions e Mundial','championships','',icon('league'))}</div>
     ${title('Central do treinador',form.map(v=>'<i class="form '+v+'">'+v+'</i>').join(''))}
     <div class="stack">${row('Parecer do auxiliar',recommendation(c),'planner','',icon('trend'))}
     ${need?row(need+' proposta(s) de compra','Revisar antes que expirem','nav','market/offers',icon('market')):''}
     ${hurt||exp?row('Situação do elenco',hurt+' indisponíveis · '+exp+' contratos no último ano','planner','',icon('squad')):''}
-    ${opp?row('Analisar '+opp.name,opp.formation+' · Força '+calcTeamOvr(opp),'opponent',opp.id,renderCrest(opp,22)):''}
+    ${opp?row('Analisar '+opp.name,(opp.formation||'4-3-3')+' · Força '+(opp.players?calcTeamOvr(opp):opp.ovr),'opponent',opp.id,renderCrest(opp,22)):''}
     ${state.jobOffers.length?row('Convites de trabalho',state.jobOffers.length+' em aberto','nav','club'):''}
     ${row('Diretoria · '+state.board.confidence+'%',state.board.target+' · '+state.board.lastMsg,'nav','club',icon('club'))}
     ${state.lastMatch?row('Último jogo',state.lastMatch.a+' '+state.lastMatch.stats[0].goals+' × '+state.lastMatch.stats[1].goals+' '+state.lastMatch.b+' · Ver relatório','report','',icon('play')):''}</div>
@@ -88,14 +91,19 @@ const tabActions={
 }
 function toolsForTab(){
   return title(({squad:'Elenco',league:'Competições',club:'Meu clube',market:'Mercado'})[uiState.tab],'T'+state.season)+
+    (uiState.tab==='league'?btn(icon('league')+' Jogar campeonato','championships','','btn-primary wide freeLaunch'):'')+
     '<div class="toolbar tools">'+tabActions[uiState.tab].map(a=>btn(...a)).join('')+'</div>'
 }
 handle('world',()=>layer('Panorama mundial',LEAGUES.map(l=>{
   const teams=state.clubs.filter(c=>c.leagueId===l.id).sort((a,b)=>b.stats.pts-a.stats.pts||(b.stats.gf-b.stats.ga)-(a.stats.gf-a.stats.ga))
-  return `<details><summary>${l.name} · ${teams[0]?.short||'—'}</summary>${teams.map((c,i)=>table((i+1)+' · '+c.name,c.stats.pts+' pts / '+c.stats.p+' J')).join('')}</details>`
+  return `<details><summary>${l.name} · ${teams[0]?.short||'—'}</summary>${btn('Jogar esta liga','seriesSelect','league-'+l.id,'btn-primary wide')}${teams.map((c,i)=>table((i+1)+' · '+c.name,c.stats.pts+' pts / '+c.stats.p+' J')).join('')}</details>`
 }).join('')))
 handle('opponent',id=>{
   const c=getClub(id),n=userClub().buildings.data
+  if(!c){
+    const visit=matchClub(id,false)
+    return layer(visit.name,table('Força',calcTeamOvr(visit))+table('Formação',visit.formation)+tip('Elenco simulado para o torneio.')+lineup(visit).map(p=>table(p.pos+' · '+p.name,p.ovr)).join('')+btn('Preparar equipe','plan','','btn-primary wide'))
+  }
   layer(c.name,table('Estádio',c.stadium)+table('Técnico',c.coach)+table('Torcida',getClubMeta(id).f)+
     table('Estilo',getClubMeta(id).p)+table('Formação',c.formation)+table('Mentalidade',MENTALITY_LABELS[c.mentality])+
     (n>=2?positions.map(pos=>table(pos,Math.round(mean(lineup(c).filter(p=>p.pos===pos),p=>p.ovr)))).join(''):tip('Evolua a análise para ver a força de cada setor.'))+
@@ -106,8 +114,8 @@ handle('opponent',id=>{
 handle('selectLeague',v=>{uiState.setupLeagueId=v||null;window.scrollTo(0,0);renderApp()})
 handle('continue',()=>{const g=loadGame();if(g)activate(g)})
 handle('start',id=>{state=upgrade(newSeasonState(uiState.setupLeagueId,id));SFX.whistle();activate(state)})
-handle('live',()=>kickoff())
-handle('sim',()=>simulateWholeRoundInstant(roundFixture()))
+handle('live',playPending)
+handle('sim',quickPending)
 handle('end',openSeasonEndModal)
 handle('answer',i=>{
   const a=state.pressQuestion.opts[i]
@@ -119,6 +127,7 @@ function renderApp(){
   updateHeader();updateMarketBadge()
   if(!state)return renderSetup()
   prepareClub(userClub())
+  syncSchedule()
   ;({home:renderHome,squad:renderSquad,market:renderMarket,club:renderClub,league:renderLeague})[uiState.tab]()
   if(state.sacked)openSackedModal()
 }

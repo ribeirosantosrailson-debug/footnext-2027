@@ -1,19 +1,19 @@
 function mkContTeam(t) {
-  return { ...t, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 };
+  return { ...t, id:cupId(t.id), p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 };
 }
 
-function simContMatch(tA, tB, knockout = false) {
-  const cA = state && state.clubs ? state.clubs.find((x) => x.id === tA.id) : null;
-  const cB = state && state.clubs ? state.clubs.find((x) => x.id === tB.id) : null;
-  const oA = cA ? calcTeamOvr(cA) : tA.ovr;
-  const oB = cB ? calcTeamOvr(cB) : tB.ovr;
-  const diff = (oA - oB + 2) / 8;
-  const poiss = (lam) => { let L = Math.exp(-lam), pr = 1, k = 0; do { k++; pr *= Math.random(); } while (pr > L && k < 7); return k - 1; };
-  let gA = poiss(clamp(1.35 + diff * 0.65, 0.35, 3.6));
-  let gB = poiss(clamp(1.1 - diff * 0.55, 0.25, 3.2));
-  let winnerId = gA > gB ? tA.id : gB > gA ? tB.id : null;
-  if (knockout && gA === gB) winnerId = Math.random() < (0.5 + diff * 0.1) ? tA.id : tB.id;
-  return { gA, gB, winnerId };
+const cupId=id=>id==='int_it'?'intm':id==='fcb'?'bay':id
+const continentLists={lib:LIBERTADORES_2027_TEAMS,sula:SUDAMERICANA_2027_TEAMS,ucl:UCL_2026_27_TEAMS}
+const continentalTeams=Object.values(continentLists).flat().map(t=>({...t,id:cupId(t.id)}))
+const knownTeam=id=>REAL_CLUBS.find(c=>c.id===id)||continentalTeams.find(c=>c.id===id)
+function normalizeContinental(t){
+  // Some older editions used different IDs for Inter and Bayern in the European draw.
+  const fix=a=>{if(a)a.id=cupId(a.id)}
+  if(t.teams)t.teams.forEach(fix)
+  if(t.top8Ids)t.top8Ids=t.top8Ids.map(cupId)
+  if(t.championId)t.championId=cupId(t.championId)
+  for(const rd of t.koRounds||[])for(const m of rd.matches){fix(m.a);fix(m.b);fix(m.winner)}
+  return t
 }
 
 function buildGroupTournament(id, name, icon, teamsList, prize) {
@@ -36,16 +36,23 @@ function buildGroupTournament(id, name, icon, teamsList, prize) {
   };
 }
 
-function buildUclTournament() {
-  const teams = UCL_2026_27_TEAMS.map(mkContTeam);
+function buildUclTournament(list=UCL_2026_27_TEAMS) {
+  const teams = list.map(mkContTeam);
   // Generate 8 matchdays of 18 pairings each (36 teams)
   const schedule = [];
   const idxs = teams.map((_, i) => i);
-  for (let r = 0; r < 8; r++) {
-    const rot = [idxs[0], ...idxs.slice(1).map((_, k) => idxs[1 + ((k + r * 4) % 35)])];
-    const pairs = [];
-    for (let i = 0; i < 18; i++) pairs.push([rot[i], rot[35 - i]]);
-    schedule.push(pairs);
+  for(let i=idxs.length-1;i>0;i--){
+    const j=rand(0,i)
+    ;[idxs[i],idxs[j]]=[idxs[j],idxs[i]]
+  }
+  // Eight different opponents and balanced venues, including the first seed.
+  for (let r=0;r<8;r++){
+    const pairs=[]
+    for(let i=0;i<18;i++){
+      const a=idxs[i],b=idxs[18+(i+r)%18]
+      pairs.push(r%2?[b,a]:[a,b])
+    }
+    schedule.push(pairs)
   }
   return {
     id: 'ucl', name: 'Champions League 26/27', icon: '🌟', format: 'swiss', prize: 120000000,
@@ -77,127 +84,78 @@ function findContTeam(t, id) {
   return null;
 }
 
-function advanceContinentalRound(domesticRound) {
-  if (!state || !state.continental) return;
-  const tot = state.totalRounds;
-  state.continental.forEach((t) => {
-    if (t.championId) return;
-    if (t.format === 'groups') {
-      const groupSteps = [2, 5, 8, 11, 14, 17];
-      const koSteps = [20, 23, 26, 29];
-      if (groupSteps.includes(domesticRound) && t.groupRound < 6) {
-        const r = t.groupRound;
-        t.groups.forEach((g) => {
-          const rdRes = [];
-          g.schedule[r].forEach(([i, j]) => {
-            const A = g.teams[i], B = g.teams[j];
-            const { gA, gB } = simContMatch(A, B, false);
-            A.p++; B.p++; A.gf += gA; A.ga += gB; B.gf += gB; B.ga += gA;
-            if (gA > gB) { A.w++; A.pts += 3; B.l++; }
-            else if (gB > gA) { B.w++; B.pts += 3; A.l++; }
-            else { A.d++; B.d++; A.pts++; B.pts++; }
-            rdRes.push({ a: A.short, b: B.short, gA, gB });
-            if (A.id === state.userClubId || B.id === state.userClubId) {
-              addNews(`${t.icon} ${t.name}: ${A.short} ${gA} x ${gB} ${B.short}`);
-            }
-          });
-          g.results.push(rdRes);
-        });
-        t.groupRound++;
-        if (t.groupRound === 6) {
-          const top = [], sec = [];
-          t.groups.forEach((g) => {
-            const s = sortContTable(g.teams);
-            top.push(s[0]); sec.push(s[1]);
-          });
-          const r16 = [];
-          for (let k = 0; k < 8; k++) r16.push({ a: top[k], b: sec[7 - k], gA: null, gB: null, winner: null, played: false });
-          t.koRounds = [
-            { name: 'Oitavas', matches: r16 },
-            { name: 'Quartas', matches: Array.from({ length: 4 }, () => ({ a: null, b: null, gA: null, gB: null, winner: null, played: false })) },
-            { name: 'Semifinal', matches: Array.from({ length: 2 }, () => ({ a: null, b: null, gA: null, gB: null, winner: null, played: false })) },
-            { name: 'Final', matches: [{ a: null, b: null, gA: null, gB: null, winner: null, played: false }] },
-          ];
-        }
-      } else if (koSteps.includes(domesticRound) && t.koRounds.length && t.koIdx < t.koRounds.length) {
-        runContKoRound(t);
-      }
-    } else if (t.format === 'swiss') {
-      // Scale smoothly to league totalRounds (PL=22, LaLiga=16, SerieA=18, Bund=14)
-      const phaseEnd = Math.max(8, Math.floor(tot * 0.58));
-      const phaseSpacing = Math.max(1, Math.floor(phaseEnd / 8));
-      if (t.groupRound < 8 && (domesticRound % phaseSpacing === 0 || domesticRound >= phaseEnd - (8 - t.groupRound))) {
-        const r = t.groupRound;
-        const rdRes = [];
-        t.schedule[r].forEach(([i, j]) => {
-          const A = t.teams[i], B = t.teams[j];
-          const { gA, gB } = simContMatch(A, B, false);
-          A.p++; B.p++; A.gf += gA; A.ga += gB; B.gf += gB; B.ga += gA;
-          if (gA > gB) { A.w++; A.pts += 3; B.l++; }
-          else if (gB > gA) { B.w++; B.pts += 3; A.l++; }
-          else { A.d++; B.d++; A.pts++; B.pts++; }
-          if (A.id === state.userClubId || B.id === state.userClubId) {
-            addNews(`🌟 Champions: ${A.short} ${gA} x ${gB} ${B.short}`);
-          }
-          rdRes.push({ a: A.short, b: B.short, gA, gB });
-        });
-        t.results.push(rdRes);
-        t.groupRound++;
-        if (t.groupRound === 8) {
-          const ranked = sortContTable(t.teams);
-          const po = [];
-          for (let k = 0; k < 8; k++) po.push({ a: ranked[8 + k], b: ranked[23 - k], gA: null, gB: null, winner: null, played: false });
-          t.koRounds = [
-            { name: 'Playoffs (9º–24º)', matches: po },
-            { name: 'Oitavas', matches: Array.from({ length: 8 }, () => ({ a: null, b: null, gA: null, gB: null, winner: null, played: false })) },
-            { name: 'Quartas', matches: Array.from({ length: 4 }, () => ({ a: null, b: null, gA: null, gB: null, winner: null, played: false })) },
-            { name: 'Semifinal', matches: Array.from({ length: 2 }, () => ({ a: null, b: null, gA: null, gB: null, winner: null, played: false })) },
-            { name: 'Final', matches: [{ a: null, b: null, gA: null, gB: null, winner: null, played: false }] },
-          ];
-          t.top8Ids = ranked.slice(0, 8).map((x) => x.id);
-        }
-      } else if (t.groupRound === 8 && t.koRounds.length && t.koIdx < t.koRounds.length) {
-        runContKoRound(t);
+// A draw advances exactly one matchday. Both the career and standalone modes use this path.
+const phaseLimit=t=>t.format==='groups'?6:8
+const continentalPools=t=>t.format==='groups'?t.groups:[t]
+function continentalPair(t,id){
+  if(t.championId)return null
+  if(t.groupRound<phaseLimit(t)){
+    for(const group of continentalPools(t)){
+      for(const [i,j] of group.schedule[t.groupRound]){
+        const a=group.teams[i], b=group.teams[j]
+        if(a.id===id||b.id===id)return {homeId:a.id,awayId:b.id,ko:false}
       }
     }
-  });
-}
-
-function runContKoRound(t) {
-  const rd = t.koRounds[t.koIdx];
-  const winners = [];
-  rd.matches.forEach((m) => {
-    if (!m.a || !m.b) return;
-    const res = simContMatch(m.a, m.b, true);
-    m.gA = res.gA; m.gB = res.gB; m.played = true;
-    m.winner = res.winnerId === m.a.id ? m.a : m.b;
-    winners.push(m.winner);
-    if (m.a.id === state.userClubId || m.b.id === state.userClubId) {
-      addNews(`${t.icon} ${t.name} (${rd.name}): ${m.a.short} ${m.gA} x ${m.gB} ${m.b.short}`);
-    }
-  });
-  const next = t.koRounds[t.koIdx + 1];
-  if (next) {
-    if (t.format === 'swiss' && rd.name === 'Playoffs (9º–24º)') {
-      const top8 = t.top8Ids.map((id) => findContTeam(t, id));
-      for (let k = 0; k < 8; k++) { next.matches[k].a = top8[k]; next.matches[k].b = winners[7 - k]; }
-    } else {
-      for (let k = 0; k < winners.length; k += 2) {
-        if (next.matches[k / 2]) { next.matches[k / 2].a = winners[k]; next.matches[k / 2].b = winners[k + 1]; }
-      }
-    }
-    t.koIdx++;
-  } else if (winners.length === 1) {
-    t.championId = winners[0].id;
-    t.championName = winners[0].name;
-    addNews(`${t.icon} CAMPEÃO da ${t.name}: ${t.championName}!`);
-    if (t.championId === state.userClubId) {
-      userClub().cash += t.prize;
-      state.trophies.push({ season: state.season, name: t.name });
-      showToast(`CAMPEÃO da ${t.name}!`, 'success');
-    }
+  }else{
+    const m=t.koRounds[t.koIdx]?.matches.find(m=>!m.played&&(m.a?.id===id||m.b?.id===id))
+    if(m?.a&&m?.b)return {homeId:m.a.id,awayId:m.b.id,ko:true}
   }
+  return null
 }
-
-
-// Compact squad builder for full real 2026/27 European leagues (116 clubs total)
+function continentalRoundName(t){
+  if(t.championId)return 'Encerrado'
+  if(t.groupRound===phaseLimit(t))return t.koRounds[t.koIdx].name
+  return (t.format==='swiss'?'Fase de liga':'Grupos')+' · '+(t.groupRound+1)+'/'+phaseLimit(t)
+}
+function startKnockouts(t){
+  const draw=[]
+  if(t.format==='groups'){
+    const groups=t.groups.map(g=>sortContTable(g.teams))
+    for(let i=0;i<8;i++)draw.push([groups[i][0],groups[7-i][1]])
+  }else{
+    const ranked=sortContTable(t.teams)
+    t.top8Ids=ranked.slice(0,8).map(a=>a.id)
+    for(let i=0;i<8;i++)draw.push([ranked[8+i],ranked[23-i]])
+  }
+  const stages=[['Oitavas',8],['Quartas',4],['Semifinal',2],['Final',1]]
+  if(t.format==='swiss')stages.unshift(['Playoffs (9º–24º)',8])
+  t.koRounds=stages.map(([name,size],r)=>({name,matches:Array.from({length:size},(_,i)=>({
+    a:r?null:draw[i][0],b:r?null:draw[i][1],gA:null,gB:null,winner:null,played:false
+  }))}))
+  t.koIdx=0
+}
+function advanceContinental(t,resolve){
+  if(t.championId)return
+  if(t.groupRound<phaseLimit(t)){
+    for(const g of continentalPools(t)){
+      const results=g.schedule[t.groupRound].map(([i,j])=>{
+        const a=g.teams[i],b=g.teams[j]
+        const {homeGoals:gA,awayGoals:gB}=resolve(a.id,b.id,false)
+        applyLeagueResult({stats:a},{stats:b},gA,gB)
+        return {a:a.short,b:b.short,homeId:a.id,awayId:b.id,gA,gB}
+      })
+      g.results.push(results)
+    }
+    if(++t.groupRound===phaseLimit(t))startKnockouts(t)
+    return
+  }
+  const rd=t.koRounds[t.koIdx]
+  const winners=rd.matches.map(m=>{
+    if(!m.played){
+      const res=resolve(m.a.id,m.b.id,true)
+      Object.assign(m,{gA:res.homeGoals,gB:res.awayGoals,pens:res.pens,winner:res.winnerId===m.a.id?m.a:m.b,played:true})
+    }
+    return m.winner
+  })
+  const next=t.koRounds[t.koIdx+1]
+  if(!next){
+    t.championId=winners[0].id;t.championName=winners[0].name
+    return
+  }
+  const playOff=t.format==='swiss'&&t.koIdx===0
+  next.matches.forEach((match,i)=>{
+    match.a=playOff?findContTeam(t,t.top8Ids[i]):winners[2*i]
+    match.b=playOff?winners[7-i]:winners[2*i+1]
+  })
+  t.koIdx++
+}

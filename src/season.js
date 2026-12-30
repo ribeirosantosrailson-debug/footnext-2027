@@ -3,7 +3,8 @@ function openSeasonEndModal() {
   const st = getStandings();
   const champ = st[0];
   const isUserChamp = champ.id === state.userClubId;
-  if(!state.worldCups.supercopa)runEndOfSeasonWorldCups(champ);
+  syncSchedule()
+  if(state.round<state.totalRounds||careerFixture()){renderApp();return}
   const story=state.history[0]?.season===state.season?state.history[0]:seasonStory();
   saveGame();
   const wc = state.worldCups;
@@ -16,8 +17,8 @@ function openSeasonEndModal() {
         <div class="text-4xl">${isUserChamp ? '🏆' : '🏁'}</div>
         <h2 class="text-xl font-black text-white">${isUserChamp ? 'CAMPEÃO!' : 'Fim de Temporada'}</h2>
         <p class="text-xs text-slate-300">Campeão da ${lg.name}: <b class="text-amber-300">${champ.name}</b> (${champ.stats.pts} pts)</p>
-        ${wc.supercopa ? `<div class="card-soft p-2.5 text-[11px] text-left"><div>🏅 <b>Supercopa ${lg.short}:</b> ${wc.supercopa.a} ${wc.supercopa.hg}×${wc.supercopa.ag} ${wc.supercopa.b} → <b class="text-sky-300">${wc.supercopa.winner}</b></div></div>` : ''}
-        ${wc.intercontinental ? `<div class="card-soft p-2.5 text-[11px] text-left"><div>🌍 <b>Mundial de Clubes:</b> ${wc.intercontinental.fA} ${wc.intercontinental.hg}×${wc.intercontinental.ag} ${wc.intercontinental.fB} → <b class="text-amber-300">${wc.intercontinental.winner}</b></div></div>` : ''}
+        ${wc.supercopa ? `<div class="card-soft p-2.5 text-[11px] text-left"><div>🏅 <b>Supercopa ${lg.short}:</b> ${wc.supercopa.a} ${scoreText({homeGoals:wc.supercopa.hg,awayGoals:wc.supercopa.ag,pens:wc.supercopa.pens})} ${wc.supercopa.b} → <b class="text-sky-300">${wc.supercopa.winner}</b></div></div>` : ''}
+        ${wc.intercontinental ? `<div class="card-soft p-2.5 text-[11px] text-left"><div>🌍 <b>Mundial de Clubes:</b> ${wc.intercontinental.fA} ${scoreText({homeGoals:wc.intercontinental.hg,awayGoals:wc.intercontinental.ag,pens:wc.intercontinental.pens})} ${wc.intercontinental.fB} → <b class="text-amber-300">${wc.intercontinental.winner}</b></div></div>` : ''}
         <div class="feature story"><div class="kicker">TEMPORADA ${story.season} · ${story.pos}º LUGAR</div><h2>${story.wins} vitórias · ${story.pts} pontos</h2><p>${story.star} liderou o ataque com ${story.count} gols.</p></div>
         <button id="nextSeasonBtn" type="button" class="btn-primary w-full py-3 text-sm">Iniciar Próxima Temporada</button>
       </div>
@@ -45,6 +46,7 @@ function openSeasonEndModal() {
       });
     });
     if (state.financeCenter && state.financeCenter.namingRightsSeasons > 0) state.financeCenter.namingRightsSeasons--;
+    const qualified=qualifyNextSeason()
     endContracts(); state.season++;
     state.round = 0;
     state.clubs.forEach((c) => {
@@ -59,7 +61,7 @@ function openSeasonEndModal() {
     const ids = leagueClubs().map((c) => c.id);
     state.fixtures = buildRoundRobin(ids);
     state.cup = buildCupBracket(ids);
-    state.continental = buildContinentalForLeague(state.activeLeagueId);
+    state.continental = qualified;
     state.worldCups={supercopa:null,intercontinental:null};
     for(const c of state.clubs){prepareClub(c);autoPickStarters(c); for(const p of c.players) p.value=calcMarketValue(p.ovr,p.age)}
     while(state.market.length<14)state.market.push(academy(userClub()));

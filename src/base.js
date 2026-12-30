@@ -1,7 +1,7 @@
 // --- Audio ---
 let audioCtx = null;
 function ensureAudio() {
-  if (!state || !state.settings.sound) return null;
+  if (!(state?.settings||preferences).sound) return null;
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -12,7 +12,7 @@ function playTone(freq, dur, type = 'sine', gainVal = 0.08, delay = 0) {
   const ctx = ensureAudio();
   if (!ctx) return;
   const osc = ctx.createOscillator();
-  const gain = ctx.createGain(); gainVal*=state.settings.fx/100; if(gainVal<=0)return;
+  const gain = ctx.createGain(); gainVal*=(state?.settings||preferences).fx/100; if(gainVal<=0)return;
   osc.type = type;
   osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
   gain.gain.setValueAtTime(0.0001, ctx.currentTime + delay);
@@ -230,23 +230,38 @@ function buildRoundRobin(clubIds) {
 }
 
 function buildCupBracket(clubIds) {
-  const shuffled = [...clubIds].sort(() => Math.random() - 0.5);
-  // Pick power of 2 <= shuffled.length (e.g., 8 for BR-14, 4 for 4-6 clubs)
-  const size = shuffled.length >= 8 ? 8 : 4;
-  const participants = shuffled.slice(0, size);
-  const my=state?.userClubId; if(clubIds.includes(my)&&!participants.includes(my))participants[0]=my;
-  const rounds = [];
-  const names = size === 8 ? ['Quartas', 'Semifinal', 'Final'] : ['Semifinal', 'Final'];
-  const r1 = [];
-  for (let i = 0; i < size; i += 2) {
-    r1.push({ homeId: participants[i], awayId: participants[i + 1], homeGoals: null, awayGoals: null, winnerId: null, played: false });
+  const ids=[...clubIds]
+  for(let i=ids.length-1;i>0;i--){
+    const j=rand(0,i)
+    ;[ids[i],ids[j]]=[ids[j],ids[i]]
   }
-  rounds.push({ name: names[0], matches: r1 });
-  for (let r = 1; r < names.length; r++) {
-    const count = size / Math.pow(2, r + 1);
-    rounds.push({ name: names[r], matches: Array.from({ length: count }, () => ({ homeId: null, awayId: null, homeGoals: null, awayGoals: null, winnerId: null, played: false })) });
+  // 18 or 20 entrants play down to 16. The other clubs enter the next round with a bye.
+  const size=2**Math.floor(Math.log2(ids.length))
+  const prelim=ids.length-size
+  const rounds=[]
+  function draw(name,slots){
+    const matches=[]
+    for(let i=0;i<slots.length;i+=2)matches.push({homeId:slots[i],awayId:slots[i+1],homeGoals:null,awayGoals:null,winnerId:null,played:false})
+    rounds.push({name,matches})
   }
-  return { rounds, currentRound: 0, championId: null };
+  if(prelim)draw('Preliminar',ids.splice(0,prelim*2))
+  for(let count=size;count>=2;count/=2){
+    const slots=Array(count).fill(null)
+    if(count===size)slots.splice(prelim,ids.length,...ids)
+    draw(({2:'Final',4:'Semifinal',8:'Quartas',16:'Oitavas',32:'1ª fase'})[count],slots)
+  }
+  return {rounds,currentRound:0,championId:null}
+}
+
+function advanceBracket(cup,resolve){
+  if(cup.championId)return
+  const rd=cup.rounds[cup.currentRound], next=cup.rounds[cup.currentRound+1]
+  rd.matches.forEach((m,i)=>{
+    if(!m.played)Object.assign(m,resolve(m.homeId,m.awayId,true),{played:true})
+    if(next)next.matches[Math.floor(i/2)][i%2?'awayId':'homeId']=m.winnerId
+  })
+  if(next)cup.currentRound++
+  else cup.championId=rd.matches[0].winnerId
 }
 
 function generateFreeAgents(leagueId, count = 14) {
@@ -293,7 +308,7 @@ function newSeasonState(leagueId, userClubId) {
 
   const leagueClubIds = clubs.filter((c) => c.leagueId === leagueId).map((c) => c.id);
   const fixtures = buildRoundRobin(leagueClubIds);
-  const cup = buildCupBracket(leagueClubIds); if(!cup.rounds[0].matches.some(m=>[m.homeId,m.awayId].includes(userClubId)))cup.rounds[0].matches[0].homeId=userClubId;
+  const cup = buildCupBracket(leagueClubIds);
 
   return {
     version: GAME_VERSION,
@@ -653,38 +668,6 @@ function openSackedModal() {
   });
 }
 
-function runEndOfSeasonWorldCups(leagueChamp) {
-  const lg = currentLeague();
-  const cupChamp = (state.cup && state.cup.championId) ? (getClub(state.cup.championId) || leagueChamp) : leagueChamp;
-  // 1. Supercopa Nacional
-  const scRes = simulateMatchInstant(leagueChamp, cupChamp.id === leagueChamp.id ? (getStandings()[1] || cupChamp) : cupChamp, true);
-  const scWin = getClub(scRes.winnerId) || leagueChamp;
-  const scPrize = Math.round(lg.prizeChamp * 0.25);
-  scWin.cash += scPrize;
-  if (scWin.id === state.userClubId) state.trophies.push({ season: state.season, name: `Supercopa ${lg.short}` });
-  // 2. Copa Intercontinental / Mundial de Clubes (4-club knockout!)
-  const euroTop = state.clubs.filter((c) => ['en', 'es', 'it', 'de', 'fr'].includes(c.leagueId)).sort((a, b) => (b.prestige || 75) - (a.prestige || 75));
-  const saTop = state.clubs.filter((c) => c.leagueId === 'br').sort((a, b) => (b.prestige || 75) - (a.prestige || 75));
-  const uclRep = euroTop[0] || leagueChamp;
-  const libRep = saTop[0] || leagueChamp;
-  const sulaRep = saTop[1] || cupChamp;
-  const hostRep = leagueChamp.id !== uclRep.id && leagueChamp.id !== libRep.id ? leagueChamp : (euroTop[1] || cupChamp);
-  const sf1 = simulateMatchInstant(uclRep, sulaRep, true);
-  const sf2 = simulateMatchInstant(libRep, hostRep, true);
-  const fA = getClub(sf1.winnerId) || uclRep;
-  const fB = getClub(sf2.winnerId) || libRep;
-  const fin = simulateMatchInstant(fA, fB, true);
-  const worldChamp = getClub(fin.winnerId) || fA;
-  if (worldChamp.id === state.userClubId) {
-    worldChamp.cash += 15000000;
-    state.trophies.push({ season: state.season, name: '🌍 Mundial de Clubes (Intercontinental)' });
-  }
-  state.worldCups = {
-    supercopa: { a: leagueChamp.short, b: (cupChamp.id === leagueChamp.id ? (getStandings()[1] || cupChamp).short : cupChamp.short), hg: scRes.homeGoals, ag: scRes.awayGoals, winner: scWin.name },
-    intercontinental: { fA: fA.short, fB: fB.short, hg: fin.homeGoals, ag: fin.awayGoals, winner: worldChamp.name },
-  };
-}
-
 function applyLeagueResult(home, away, hg, ag) {
   home.stats.p++; away.stats.p++;
   home.stats.gf += hg; home.stats.ga += ag;
@@ -723,45 +706,6 @@ function recoverStamina() {
       else p.stamina = clamp(p.stamina + rand(8, 14)+c.buildings.gym, 60, 100);
     });
   });
-}
-
-function advanceCupRound() {
-  const cup = state.cup;
-  if (!cup || cup.championId) return;
-  const roundObj = cup.rounds[cup.currentRound];
-  if (!roundObj) return;
-  const lg = currentLeague();
-  roundObj.matches.forEach((m) => {
-    if (!m.played && m.homeId && m.awayId) {
-      const res = simulateMatchInstant(getClub(m.homeId), getClub(m.awayId), true);
-      m.homeGoals = res.homeGoals;
-      m.awayGoals = res.awayGoals;
-      m.winnerId = res.winnerId;
-      m.played = true;
-    }
-  });
-  const nextIdx = cup.currentRound + 1;
-  if (nextIdx >= cup.rounds.length) {
-    const champId = roundObj.matches[0].winnerId;
-    cup.championId = champId;
-    const champ = getClub(champId);
-    if (champId === state.userClubId) {
-      champ.cash += lg.prizeCup;
-      state.trophies.push({ season: state.season, name: `${lg.cupName} (${lg.seasonLabel})` });
-      addNews(`🏆 CAMPEÃO! ${champ.name} conquistou a ${lg.cupName}!`);
-      showToast(`CAMPEÃO da ${lg.cupName}! +${formatMoney(lg.prizeCup)}`, 'success');
-    } else {
-      addNews(`${champ.name} venceu a ${lg.cupName}.`);
-    }
-  } else {
-    const nextMatches = cup.rounds[nextIdx].matches;
-    roundObj.matches.forEach((m, idx) => {
-      const slot = Math.floor(idx / 2);
-      if (idx % 2 === 0) nextMatches[slot].homeId = m.winnerId;
-      else nextMatches[slot].awayId = m.winnerId;
-    });
-    cup.currentRound = nextIdx;
-  }
 }
 
 function generateFreeCoaches() {

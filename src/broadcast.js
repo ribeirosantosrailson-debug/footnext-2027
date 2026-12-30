@@ -1,16 +1,19 @@
-function kickoff(f=roundFixture(),special=null){
+function kickoff(f=roundFixture(),special=null,competition=null,standalone=false){
   const h=special?.[0]||getClub(f.homeId),a=special?.[1]||getClub(f.awayId)
   const m=newMatch(h,a,f,!!special)
+  m.competition=competition;m.standalone=standalone
+  if(competition)m.controlled=competition.homeId===(standalone?series.team:state.userClubId)?0:1
   const rosters=[h,a].map(c=>`<div>${title(c.formation)}${lineup(c).sort((p,q)=>POS_ORDER[p.pos]-POS_ORDER[q.pos]).map(p=>`<div class="starter"><small>${p.pos}</small>${shortName(p.name)}</div>`).join('')}</div>`)
-  layer('Pré-jogo',matchBanner(h,a,special?state.tournament.name:h.stadium)+
+  layer('Pré-jogo',matchBanner(h,a,competition?competition.label+' / '+competition.phase:special?state.tournament.name:h.stadium)+
     btn('Iniciar partida','kick','','btn-primary wide')+
     '<div id="kitSelect" class="kits"></div><p class="note" id="clash"></p>'+
-    check('Controlar lances decisivos','decide',state.settings.interactive)+
-    grid(...rosters),'close')
+    check('Controlar lances decisivos','decide',(state?.settings||preferences).interactive)+
+    grid(...rosters),standalone?'seriesHome':special&&!competition?'cup':'close')
   m.kitNumbers=[0,bestAway(h,a)];chooseKits(m)
   handle('shirt',i=>{m.kitNumbers[i]=(m.kitNumbers[i]+1)%3;chooseKits(m)})
   handle('kick',()=>{
-    state.settings.interactive=$('decide').checked
+    const prefs=state?.settings||preferences
+    prefs.interactive=$('decide').checked
     liveMatch=m;SFX.whistle();liveScreen()
     m.clock=performance.now()
     pitchRaf=requestAnimationFrame(matchFrame)
@@ -45,7 +48,7 @@ function refreshMatch(){
   if(!m||!$('score'))return
   const [a,b]=m.clubs
   $('score').innerHTML=`<div class="score"><b>${a.short}</b>${renderCrest(a,27)}<strong>${m.stats[0].goals} – ${m.stats[1].goals}</strong>${renderCrest(b,27)}<b>${b.short}</b><em>${m.done?'FIM':m.time+'′'}</em></div>`
-  const controls=m.done?btn('Ver resultado','finish','','btn-primary wide'):
+  const controls=m.done?btn(needsShootout(m)?'Disputar pênaltis':'Ver resultado','finish','','btn-primary wide'):
     m.shot?`<div class="note">${m.shot.shooter.name} · ${({penalty:'Pênalti',free:'Falta',corner:'Escanteio',open:'Chance clara'})[m.shot.kind]}. Escolha o canto.</div><div class="toolbar">${['Esquerda','Centro','Direita'].map((k,i)=>btn(k,'shoot',i,'btn-primary')).join('')}</div>`:
     `<div class="toolbar">${btn(m.paused?'Retomar':'Pausar','pause')}${btn(m.speed+'×','speed')}${btn(m.cam?'Tática':'TV','camera')}${btn('Ajustar','bench','','btn-primary')}</div>`
   if($('liveControls').dataset.content!==controls){
@@ -70,11 +73,11 @@ function matchFrame(now){
   if(canvas&&!m.done&&!document.hidden){
     const step=540/m.speed
     if(!m.paused&&!m.shot&&now-m.clock>=step){
-      m.clock=now;advanceMinute(m,state.settings.interactive)
+      m.clock=now;advanceMinute(m,(state?.settings||preferences).interactive)
       refreshMatch()
       if(m.done){SFX.whistle();syncAudio()}
     }
-    const quality={'Baixo':20,'Médio':35,'Alto':60}[state.settings.graphics]||35
+    const quality={'Baixo':20,'Médio':35,'Alto':60}[(state?.settings||preferences).graphics]||35
     if(!m.drawn||now-m.drawn>1000/quality){
       m.drawn=now
       if(!m.paused){
@@ -161,7 +164,7 @@ function paint(canvas,m,ball,t,cam){
   }
   const [u,v]=point(...ball)
   oval(u+2,v,7,4,'#09271799');oval(u,v-5,6,6,'#ffffff');oval(u+1,v-6,2.7,2.6,'#1c2430')
-  if(!cam&&state.settings.graphics!=='Baixo'){
+  if(!cam&&(state?.settings||preferences).graphics!=='Baixo'){
     const grad=g.createRadialGradient(415,240,175,415,240,470)
     grad.addColorStop(0,'#f2ffb90d');grad.addColorStop(1,'#01091455')
     g.fillStyle=grad;g.fillRect(0,0,W,H)
@@ -191,32 +194,45 @@ handle('resume',()=>{liveMatch.paused=false;liveScreen()})
 handle('finish',()=>{
   const m=liveMatch
   if(!m?.done)return
-  cancelAnimationFrame(pitchRaf);liveMatch=null
+  cancelAnimationFrame(pitchRaf)
+  if(needsShootout(m))return penaltyScreen(m)
+  liveMatch=null
+  if(m.standalone)return submitSeries(m)
+  if(m.competition){
+    if(!submitCareerCup(m))return closeLayer()
+    closeLayer();saveGame();renderApp();matchReport()
+    return
+  }
   if(m.special)return tournamentResult(m)
   commitRound(m);closeLayer();saveGame();renderApp()
   if(!state.sacked)matchReport()
 })
 
-function matchReport(){
-  const r=state.lastMatch
+let displayedReport=null
+function matchReport(r=state.lastMatch,back='close'){
+  displayedReport={r,back}
   if(!r)return
   const best=r.ratings[0]
   const goals=r.chances.filter(k=>k.goal),shown=goals.length?goals:r.chances.slice(0,3)
   const team=r.stats[r.controlled]
   layer('Fim de jogo',`<div class="feature recap"><div class="kicker">${best?('Craque do jogo  /  '+best.rating):'Resultado'}</div>
     <h2>${best?.name||''}</h2><strong>${r.a}  ${r.stats[0].goals} × ${r.stats[1].goals}  ${r.b}</strong></div>`+
-    bars(r)+tip(`${team.goals>=team.xg?'Bom aproveitamento das chances.':'Treine a finalização.'} Torcida ${userClub().fans}% · Diretoria ${state.board.confidence}%`)+
+    (r.competition?'<div class="outcome"><b>'+r.competition+' · '+r.phase+'</b>'+(r.pens?'<span>Pênaltis · '+r.pens.join(' × ')+'</span>':'')+(r.outcome?'<strong>'+r.outcome+'</strong>':'')+'</div>':'')+
+    bars(r)+tip((team.goals>=team.xg?'Bom aproveitamento das chances.':'Treine a finalização.')+(back==='close'?' Torcida '+userClub().fans+'% · Diretoria '+state.board.confidence+'%':''))+
     shotMap(r)+title('Melhores momentos')+shown.map(s=>row(s.text,`${s.min}′  ·  xG ${s.xg.toFixed(2)}  ·  Rever lance`,'replay',r.chances.indexOf(s))).join('')+
     '<details><summary>Todos os chutes ('+r.chances.length+')</summary>'+r.chances.map((s,i)=>row(s.text,s.min+'′  ·  xG '+s.xg.toFixed(2),'replay',i)).join('')+'</details>'+
     '<details><summary>Notas individuais</summary>'+r.ratings.map(p=>table(p.team+' · '+p.name,p.rating)).join('')+
-    '</details>'+btn('Continuar','close','','btn-primary wide'))
+    '</details>'+btn('Continuar',back,'','btn-primary wide'),back)
+  if(r.won&&r!==lastCelebrated){lastCelebrated=r;celebrate()}
 }
-handle('report',matchReport)
+let lastCelebrated=null
+handle('report',()=>matchReport())
+handle('backToReport',()=>matchReport(displayedReport.r,displayedReport.back))
 handle('replay',id=>{
-  const r=state.lastMatch, e=r.chances[id]
+  const r=displayedReport.r, e=r.chances[id]
   const clubs=(r.teams||[]).map(c=>({...c,plan:{...basePlan,...c.plan}}))
   if(clubs.length!==2)return warn('Lance sem gravação.')
-  layer('Replay · '+e.min+'′',`<div class="ground"><canvas id="replay" width="840" height="500"></canvas></div>`+tip(e.text)+btn('Voltar ao resumo','report','','btn-primary wide'),'report')
+  layer('Replay · '+e.min+'′',`<div class="ground"><canvas id="replay" width="840" height="500"></canvas></div>`+tip(e.text)+btn('Voltar ao resumo','backToReport','','btn-primary wide'),'backToReport')
   const start=performance.now(),target=$('replay')
   const run=now=>{
     if(!target.isConnected)return

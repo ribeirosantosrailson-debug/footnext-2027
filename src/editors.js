@@ -46,7 +46,7 @@ handle('editClub',(id)=>{
 function syncIdentity(c){
   for(const t of state.continental){
     const team=findContTeam(t,c.id)
-    if(team)Object.assign(team,{name:c.name,short:c.short,p:c.primary})
+    if(team)Object.assign(team,{name:c.name,short:c.short})
   }
   if(c===userClub())state.career.at(-1).name=c.name
 }

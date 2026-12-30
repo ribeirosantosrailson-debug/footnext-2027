@@ -105,10 +105,9 @@ function quickMods() {
           showToast(`Oferta de emprego de ${jc.name}!`, 'info');
         }
       } else if (act === 'sim_round') {
-        if (state.round < state.totalRounds) {
-          const fx = state.fixtures[state.round].find((f) => f.homeId === cl.id || f.awayId === cl.id);
+        if (careerFixture()||state.round < state.totalRounds) {
           close();
-          if (fx) simulateWholeRoundInstant(fx);
+          quickPending();
           return;
         } else { showToast('Temporada já encerrada!', 'warn'); }
       } else if (act === 'end_season') {

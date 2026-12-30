@@ -217,7 +217,7 @@ function renderLeague() {
         ${[
           ['me', `📅 ${uc.short} (Próximos)`],
           ['league', `🏟️ ${lg.short}`],
-          ['cup', `🏆 ${lg.cupName}`],
+          ['cup', `🏆 ${lg.cupName}`],['finals','Finais'],
           ...contList.map((ct) => [`cont:${ct.id}`, `${ct.icon} ${ct.name.split(' ')[0]}`]),
         ].map(([k, lbl]) => `<button type="button" data-cal-f="${k}" class="px-2.5 py-1.5 rounded-full text-[10px] font-bold shrink-0 ${cf === k ? 'bg-emerald-500 text-white' : 'bg-white/5 text-slate-300'}">${lbl}</button>`).join('')}
       </div>
@@ -225,77 +225,7 @@ function renderLeague() {
 
     let calBody = '';
     if (cf === 'me') {
-      const upcoming = [];
-      for (let r = state.round; r < state.totalRounds; r++) {
-        const fx = (state.fixtures[r] || []).find((m) => m.homeId === state.userClubId || m.awayId === state.userClubId);
-        if (fx) {
-          const isHome = fx.homeId === state.userClubId;
-          const opp = getClub(isHome ? fx.awayId : fx.homeId);
-          upcoming.push({
-            round: r + 1,
-            date: roundDateStr(lg, r, state.totalRounds),
-            comp: `${lg.flag} ${lg.short}`,
-            badge: 'bg-sky-500/15 text-sky-300',
-            label: `${isHome ? 'CASA' : 'FORA'} vs ${opp.name}`,
-            sub: opp.stadium,
-            opp,
-            isNext: r === state.round,
-          });
-        }
-        // Flag Copa Nacional matchdays (odd rounds)
-        if (r > 0 && r % 2 === 1 && state.cup && !state.cup.championId) {
-          const cupRd = state.cup.rounds[state.cup.currentRound];
-          if (cupRd && r === state.round + (state.round % 2 === 0 ? 1 : 0)) {
-            upcoming.push({
-              round: r + 1,
-              date: roundDateStr(lg, r, state.totalRounds),
-              comp: `🏆 ${lg.cupName}`,
-              badge: 'bg-amber-400/15 text-amber-300',
-              label: `${cupRd.name} (Mata-mata)`,
-              sub: 'Rodada da Copa Nacional',
-              opp: null,
-              isNext: false,
-            });
-          }
-        }
-        // Flag Continental matchdays
-        contList.forEach((ct) => {
-          if (ct.championName) return;
-          const maxGrp = ct.format === 'swiss' ? 8 : 6;
-          if (ct.groupRound < maxGrp && r >= state.round && r < state.round + 6 && (r % 2 === 0)) {
-            const estRd = Math.min(maxGrp, ct.groupRound + Math.floor((r - state.round) / 2) + 1);
-            if (estRd > ct.groupRound) {
-              upcoming.push({
-                round: r + 1,
-                date: roundDateStr(lg, r, state.totalRounds),
-                comp: `${ct.icon} ${ct.name.split(' ')[0]}`,
-                badge: 'bg-indigo-500/20 text-indigo-200',
-                label: `${ct.format === 'swiss' ? 'Fase de Liga' : 'Fase de Grupos'} — Rodada ${estRd}/${maxGrp}`,
-                sub: 'Data continental oficial',
-                opp: null,
-                isNext: false,
-              });
-            }
-          }
-        });
-      }
-      calBody = upcoming.length ? `
-        <div class="space-y-1.5">
-          ${upcoming.slice(0, 14).map((u) => `
-            <div class="card-soft p-2.5 flex items-center gap-2.5 ${u.isNext ? 'border-sky-400/50 bg-sky-500/10' : ''}">
-              ${u.opp ? renderCrest(u.opp, 26) : `<div class="w-[26px] h-[26px] rounded-lg bg-slate-800 flex items-center justify-center text-xs shrink-0">${u.comp.split(' ')[0]}</div>`}
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-[9px] font-black px-1.5 py-0.5 rounded ${u.badge}">${u.comp}</span>
-                  <span class="text-[10px] text-slate-400">R${u.round} • ${u.date}</span>
-                </div>
-                <div class="text-xs font-bold text-white truncate mt-0.5">${u.label}</div>
-              </div>
-              ${u.isNext ? `<span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-sky-500 text-white shrink-0">PRÓX</span>` : ''}
-            </div>
-          `).join('')}
-        </div>
-      ` : `<div class="card-soft p-6 text-center text-xs text-slate-400">Todos os jogos da temporada já foram disputados!</div>`;
+      calBody=agenda()
     } else if (cf === 'league') {
       const rIdx = clamp(uiState.viewRound - 1, 0, state.totalRounds - 1);
       const matches = state.fixtures[rIdx] || [];
@@ -324,67 +254,18 @@ function renderLeague() {
         </div>
       `;
     } else if (cf === 'cup') {
-      calBody = `
-        <div class="space-y-2.5">
-          ${state.cup.rounds.map((r, idx) => `
-            <div class="card p-3 space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-extrabold text-amber-300">🏆 ${lg.cupName} — ${r.name}</span>
-                <span class="text-[9px] font-bold text-slate-400">${idx === state.cup.currentRound && !state.cup.championId ? 'PRÓXIMA FASE' : idx < state.cup.currentRound ? 'ENCERRADA' : 'FUTURA'}</span>
-              </div>
-              ${r.matches.map((m) => {
-                const h = m.homeId ? getClub(m.homeId) : null;
-                const a = m.awayId ? getClub(m.awayId) : null;
-                return `<div class="card-soft px-2.5 py-1.5 flex items-center justify-between text-[11px]"><span>${h ? h.name : 'A definir'}</span><span class="font-black text-sky-300">${m.played ? `${m.homeGoals} × ${m.awayGoals}` : 'vs'}</span><span>${a ? a.name : 'A definir'}</span></div>`;
-              }).join('')}
-            </div>
-          `).join('')}
-        </div>
-      `;
+      calBody=competitionPanel('cup')+drawPanel(state.cup,state.userClubId,true)
+    } else if(cf==='finals'){
+      calBody=finalsCalendar()
     } else if (cf.startsWith('cont:')) {
-      const cid = cf.slice(5);
-      const t = contList.find((x) => x.id === cid) || contList[0];
-      if (t) {
-        const maxGrp = t.format === 'swiss' ? 8 : 6;
-        const remGrp = Math.max(0, maxGrp - t.groupRound);
-        const koList = t.koRounds || [];
-        calBody = `
-          <div class="card p-3 space-y-2">
-            <div class="font-extrabold text-sm text-amber-300">${t.icon} ${t.name}</div>
-            <div class="text-[11px] text-slate-300">${t.format === 'swiss' ? 'Fase de Liga (36 clubes)' : 'Fase de Grupos (8×4)'} • Rodada <b>${t.groupRound}/${maxGrp}</b> • ${remGrp ? `${remGrp} rodada(s) restante(s)` : 'Fase inicial concluída'}</div>
-            ${t.championName ? `<div class="text-xs font-black text-sky-300">🏆 Campeão: ${t.championName}</div>` : ''}
-          </div>
-          ${remGrp > 0 ? `<div class="space-y-1.5">${Array.from({ length: remGrp }).map((_, i) => {
-            const rn = t.groupRound + i + 1;
-            const estDom = Math.min(state.totalRounds - 1, state.round + i * 2);
-            return `<div class="card-soft p-2.5 flex items-center justify-between text-xs"><span class="font-bold text-white">${t.format === 'swiss' ? 'Fase de Liga' : 'Grupos'} — Rodada ${rn}</span><span class="text-[10px] text-sky-300">📅 ~${roundDateStr(lg, estDom, state.totalRounds)}</span></div>`;
-          }).join('')}</div>` : ''}
-          ${koList.length ? koList.map((rd) => `
-            <div class="card p-3 space-y-1.5">
-              <div class="text-xs font-extrabold text-amber-300">${rd.name}</div>
-              ${rd.matches.map((m) => `<div class="card-soft px-2.5 py-1.5 flex items-center justify-between text-[11px]"><span>${m.a ? m.a.name : 'A definir'}</span><span class="font-black text-sky-300">${m.played ? `${m.gA} × ${m.gB}` : 'vs'}</span><span>${m.b ? m.b.name : 'A definir'}</span></div>`).join('')}
-            </div>
-          `).join('') : `<div class="card-soft p-3 text-[11px] text-slate-400">O mata-mata será sorteado automaticamente ao fim da ${t.format === 'swiss' ? 'Fase de Liga' : 'Fase de Grupos'}.</div>`}
-        `;
-      }
+      const t=contList.find(t=>t.id===cf.slice(5))||contList[0]
+      if(t)calBody=competitionPanel(t.id)+continentalCalendar(t)
     }
-
-    body = `<div class="space-y-2.5">${filterBar}${calBody}</div>`;
-  } else {
-    body = `
-      <div class="space-y-3">
-        ${state.cup.rounds.map((r) => `
-          <div class="card p-3 space-y-2">
-            <div class="text-xs font-extrabold text-amber-300">🏆 ${lg.cupName} — ${r.name}</div>
-            ${r.matches.map((m) => {
-              const h = m.homeId ? getClub(m.homeId) : null;
-              const a = m.awayId ? getClub(m.awayId) : null;
-              return `<div class="card-soft p-2 flex items-center justify-between text-xs"><span>${h ? h.name : 'A definir'}</span><span class="font-black text-emerald-300">${m.played ? `${m.homeGoals} x ${m.awayGoals}` : 'vs'}</span><span>${a ? a.name : 'A definir'}</span></div>`;
-            }).join('')}
-          </div>
-        `).join('')}
-      </div>
-    `;
+    body=`<div class="space-y-2.5">${filterBar}${calBody}</div>`
+  } else if(uiState.leagueSub==='cup'){
+    body=competitionPanel('cup')+drawPanel(state.cup,state.userClubId,true)
+  } else if(uiState.leagueSub==='finals'){
+    body=finalsCalendar()
   }
 
   const conts = state.continental || [];
@@ -393,7 +274,7 @@ function renderLeague() {
     const t = conts.find((x) => x.id === cid) || conts[0];
     if (t) {
       if (t.format === 'groups') {
-        const gIdx = clamp(uiState.contGroupIdx || 0, 0, t.groups.length - 1);
+        const gIdx = clamp(uiState.contGroupIdx ?? t.groups.findIndex(g=>g.teams.some(c=>c.id===state.userClubId)), 0, t.groups.length - 1);
         const g = t.groups[gIdx];
         const sorted = sortContTable(g.teams);
         body = `
@@ -424,12 +305,7 @@ function renderLeague() {
               </tbody>
             </table>
           </div>
-          ${t.koRounds.length ? t.koRounds.map((rd) => `
-            <div class="card p-3 space-y-1.5">
-              <div class="text-xs font-extrabold text-amber-300">${rd.name}</div>
-              ${rd.matches.map((m) => `<div class="card-soft px-2.5 py-1.5 flex items-center justify-between text-[11px]"><span>${m.a ? m.a.name : 'A definir'}</span><span class="font-black text-emerald-300">${m.played ? `${m.gA} x ${m.gB}` : 'vs'}</span><span>${m.b ? m.b.name : 'A definir'}</span></div>`).join('')}
-            </div>
-          `).join('') : ''}
+          ${drawPanel(t,state.userClubId,true)}
         `;
       } else if (t.format === 'swiss') {
         const sorted = sortContTable(t.teams);
@@ -459,22 +335,21 @@ function renderLeague() {
               </tbody>
             </table>
           </div>
-          ${t.koRounds.length ? t.koRounds.map((rd) => `
-            <div class="card p-3 space-y-1.5">
-              <div class="text-xs font-extrabold text-amber-300">${rd.name}</div>
-              ${rd.matches.map((m) => `<div class="card-soft px-2.5 py-1.5 flex items-center justify-between text-[11px]"><span>${m.a ? m.a.name : 'A definir'}</span><span class="font-black text-emerald-300">${m.played ? `${m.gA} x ${m.gB}` : 'vs'}</span><span>${m.b ? m.b.name : 'A definir'}</span></div>`).join('')}
-            </div>
-          `).join('') : ''}
+          ${drawPanel(t,state.userClubId,true)}
         `;
       }
     }
   }
 
+  if (uiState.leagueSub.startsWith('cont:')){
+    const t=conts.find(t=>t.id===uiState.leagueSub.slice(5))||conts[0]
+    if(t)body=competitionPanel(t.id)+body
+  }
   const subTabs = [
     ['table', 'Tabela'],
     ['scorers', 'Artilh.'],
     ['fixtures', 'Calendário'],
-    ['cup', 'Copa'],
+    ['cup', 'Copa'],['finals','Finais'],
     ...conts.map((t) => [`cont:${t.id}`, t.id === 'lib' ? 'Libertadores' : t.id === 'sula' ? 'Sula' : 'Champions']),
   ];
 
@@ -489,7 +364,7 @@ function renderLeague() {
     </div>
   `;
 
-  main.querySelectorAll('[data-lg-sub]').forEach((b) => b.addEventListener('click', () => { uiState.leagueSub = b.dataset.lgSub; renderLeague(); }));
+  main.querySelectorAll('[data-lg-sub]').forEach((b) => b.addEventListener('click', () => { uiState.leagueSub = b.dataset.lgSub;uiState.contGroupIdx=null;renderLeague(); }));
   main.querySelectorAll('[data-st-sub]').forEach((b) => b.addEventListener('click', () => { uiState.statsSub = b.dataset.stSub; renderLeague(); }));
   main.querySelectorAll('[data-cal-f]').forEach((b) => b.addEventListener('click', () => { uiState.calFilter = b.dataset.calF; renderLeague(); }));
   const jrBtn = document.getElementById('jumpCurRdBtn');
@@ -521,7 +396,7 @@ function renderMarket() {
       body = `<div class="space-y-2.5">${state.incomingOffers.map((o) => {
         const buyer = getClub(o.buyerId);
         const p = c.players.find((x) => x.id === o.playerId);
-        if(p?.loan||buyer?.cash<off.offerFee)return warn('Oferta indisponível.'); if (!buyer || !p) return '';
+        if (!buyer || !p || p.loan || buyer.cash < o.offerFee) return '';
         const pct = Math.round((o.offerFee / Math.max(1, o.baseValue)) * 100);
         const counterFee = Math.round((o.offerFee * 1.18) / 100000) * 100000;
         const left = Math.max(0, o.expiresRound - state.round);

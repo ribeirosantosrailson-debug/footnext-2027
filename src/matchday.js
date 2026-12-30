@@ -56,7 +56,7 @@ function shotMap(r){
     <div class="mapKey"><b>● ${r.a} →</b><span>Gols preenchidos</span><b>← ${r.b} ●</b></div>`
 }
 function celebrate(){
-  if(state.settings.graphics==='Baixo'||matchMedia('(prefers-reduced-motion:reduce)').matches)return
+  if((state?.settings||preferences).graphics==='Baixo'||matchMedia('(prefers-reduced-motion:reduce)').matches)return
   const box=document.createElement('div')
   box.className='confetti';document.body.append(box)
   for(let i=0;i<62;i++){

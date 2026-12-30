@@ -61,13 +61,13 @@ standTrack.ontimeupdate=()=>{if(standTrack.currentTime>5.7)standTrack.currentTim
 function syncAudio(){
   const pref=state?.settings||preferences
   for(const [track,amount] of [[themeTrack,state&&!liveMatch?pref.music:0],[standTrack,liveMatch&&!liveMatch.paused&&!liveMatch.done?pref.crowd*.38:0]]){
-    if(!amount||!state||!pref.sound||document.hidden){track.pause();continue}
+    if(!amount||(!state&&!liveMatch)||!pref.sound||document.hidden){track.pause();continue}
     track.volume=amount/100
     if(track.paused)track.play().catch(()=>{})
   }
 }
 function stadiumSound(kind){
-  const s=state.settings
+  const s=state?.settings||preferences
   if(kind==='goal'&&s.haptics)navigator.vibrate?.([55,30,90])
   if(!s.sound)return
   if(kind==='goal'){

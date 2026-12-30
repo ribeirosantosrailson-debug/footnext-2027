@@ -3,8 +3,8 @@ const blankStats=()=>({ball:0,shots:0,on:0,xg:0,offs:0,cards:0,lanes:[0,0,0],goa
 function newMatch(home,away,fixture=null,special=false){
   const clubs=[home,away]
   const stats=clubs.map(blankStats)
-  return {clubs,stats,fixture,special,time:0,end:state.rules.minutes,side:0,events:[],chances:[],minutes:{},ratings:{},off:[],changes:0,
-    speed:state.rules.speed,paused:false,shot:null,done:false,penaltyShown:false,goalFrame:null,trail:[],cam:0,ball:[.5,.5],target:[.5,.5],
+  return {clubs,stats,fixture,special,time:0,end:(state?.rules||defaults).minutes,side:0,events:[],chances:[],minutes:{},ratings:{},off:[],changes:0,
+    speed:(state?.rules||defaults).speed,paused:false,shot:null,done:false,penaltyShown:false,goalFrame:null,trail:[],cam:0,ball:[.5,.5],target:[.5,.5],
     controlled:(special?home.controlled:home.id===state.userClubId)?0:1}
 }
 function strength(c,m){
@@ -15,7 +15,7 @@ function strength(c,m){
   const depth=mean(list,p=>p.role==='attack'?1:p.role==='defend'?-1:0)
   const leadership=list.find(p=>p.id===plan.captain)?.trait==='Líder'?1.2:0
   const fatigue=(m.time/m.end)*(plan.press+plan.pace)*1.3
-  const edge=(m.special?c.controlled:c.id===state.userClubId)?-state.rules.difficulty*4:0
+  const edge=(m.special?c===m.clubs[m.controlled]:c.id===state.userClubId)?-(state?.rules||defaults).difficulty*4:0
   const power=quality+edge+leadership-fatigue-(11-list.length)*3
   return {attack:power+style.atk*8+mentality*2+depth*4+(plan.pace-1)*1.3,
     defense:power+style.def*9-mentality*2-depth*4-(plan.line-1)*1.3,
@@ -71,7 +71,7 @@ function advanceMinute(m,interactive=false){
   const edge=m.strength[side].attack-m.strength[1-side].defense+(counter?4:0)
   const outfield=field.filter(p=>p.pos!=='GOL')
   if(outfield.length&&Math.random()<clamp(.198+edge*.0048+(c.plan.pace-1)*.018,.07,.41)){
-    if(state.rules.offside&&Math.random()<.035+opp.plan.line*.045){
+    if((state?.rules||defaults).offside&&Math.random()<.035+opp.plan.line*.045){
       st.offs++;event(m,'off','Impedimento · '+c.short)
     }else{
       const r=Math.random(), kind=r<.026?'penalty':r<.11?'free':r<.24?'corner':'open'
@@ -82,7 +82,7 @@ function advanceMinute(m,interactive=false){
       const distance=kind==='penalty'?.105:kind==='free'?.23:.04+Math.random()*.215
       const lateral=kind==='penalty'?0:(y-.5)*.48
       const quality=kind==='penalty'?.76:kind==='free'?.08:clamp(.305-distance*.85-Math.abs(lateral)*.52+(counter?.025:0),.025,.42)
-      const xg=clamp(quality*state.rules.goals/100,0,.98)
+      const xg=clamp(quality*(state?.rules||defaults).goals/100,0,.98)
       const at=[side?distance:1-distance,.5+lateral]
       m.shot={side,shooter,passer,xg,kind,at};m.target=at
       if(interactive&&side===m.controlled&&(kind==='penalty'||kind==='free'||!m.penaltyShown)){
@@ -90,7 +90,7 @@ function advanceMinute(m,interactive=false){
       }
       finishChance(m)
     }
-  }else if(outfield.length&&Math.random()<.036*state.rules.cards/100){
+  }else if(outfield.length&&Math.random()<.036*(state?.rules||defaults).cards/100){
     const offender=pick(outfield)
     const red=Math.random()<.047
     if(red){offender.reds++;offender.redPending=true;offender.starter=false;m.off.push(offender.id);m.strength=null}
@@ -113,9 +113,7 @@ function settle(m,ko=false){
     }
   }
   const [homeGoals,awayGoals]=m.stats.map(s=>s.goals)
-  const winning=homeGoals===awayGoals?(ko?rand(0,1):null):Number(homeGoals<awayGoals)
-  const winnerId=winning===null?null:m.clubs[winning].id
-  return m.result={homeGoals,awayGoals,winnerId}
+  return m.result=scoreResult(m.clubs[0].id,m.clubs[1].id,homeGoals,awayGoals,ko,m.duel?.goals)
 }
 function simulateMatchInstant(h,a,ko=false){
   const m=newMatch(h,a)
@@ -129,12 +127,13 @@ function record(m){
   return {teams,kits:m.kits,a:m.clubs[0].short,b:m.clubs[1].short,ratings,stats:m.stats,minutes:m.minutes,chances:m.chances,events:m.events,controlled:m.controlled}
 }
 function commitRound(m){
-  if(!m.done||m.fixture?.played)return
+  if(!m.done||m.fixture?.played||m.fixture!==roundFixture()||nextStage())return
   finishFixture(m.fixture,settle(m))
   for(const f of state.fixtures[state.round])if(!f.played)finishFixture(f,simulateMatchInstant(getClub(f.homeId),getClub(f.awayId)))
   afterRound(m.fixture,record(m))
 }
 function quickRound(f){
+  if(nextStage()||!f||f.played)return
   const m=newMatch(getClub(f.homeId),getClub(f.awayId),f)
   while(!m.done)advanceMinute(m)
   commitRound(m)
@@ -146,7 +145,10 @@ function simulateWholeRoundInstant(f){
 }
 function skipTo(target){
   target=clamp(target,state.round,state.totalRounds)
-  while(state.round<target&&!state.sacked){
+  syncSchedule()
+  while((state.round<target||(target===state.totalRounds&&careerFixture()))&&!state.sacked){
+    const cup=careerFixture()
+    if(cup){playFast(cup);continue}
     const f=roundFixture()
     if(!f||f.played)break
     quickRound(f)

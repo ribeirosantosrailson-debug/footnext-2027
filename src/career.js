@@ -24,6 +24,7 @@ function prepareClub(c){
 function upgrade(g){
   ensureV8State(g);ensureV9State(g)
   g.version=GAME_VERSION
+  g.continental.forEach(normalizeContinental)
   g.rules={...defaults,...g.rules};g.settings={...preferences,...g.settings}
   g.history??=[];g.memories??=[];g.watch??=[];g.bills??=[];g.world??={}
   g.career??=[];if(!g.career.length)g.career.push({name:g.clubs.find(c=>c.id===g.userClubId).name,season:g.season})
@@ -70,14 +71,18 @@ function changeClub(next){
   const old=userClub()
   old.ledger=state.financeCenter;old.academy=state.youth
   if(next.leagueId!==old.leagueId){
-    state.world[old.leagueId]={played:state.round,scores:state.fixtures.slice(0,state.round).map(r=>r.map(f=>[f.homeGoals,f.awayGoals])),cup:state.cup,continental:state.continental}
+    state.world[old.leagueId]={worldCups:state.worldCups,played:state.round,scores:state.fixtures.slice(0,state.round).map(r=>r.map(f=>[f.homeGoals,f.awayGoals])),cup:state.cup,continental:state.continental}
     state.activeLeagueId=next.leagueId
     const ids=leagueClubs().map(c=>c.id), st=state.world[next.leagueId]
     state.fixtures=buildRoundRobin(ids);state.totalRounds=state.fixtures.length
     state.round=st?.played||0
     st?.scores.forEach((r,i)=>r.forEach(([homeGoals,awayGoals],j)=>Object.assign(state.fixtures[i][j],{homeGoals,awayGoals,played:true})))
     state.cup=st?.cup||buildCupBracket(ids)
-    state.continental=st?.continental||buildContinentalForLeague(next.leagueId)
+    const sameRegion=old.leagueId!=='br'&&next.leagueId!=='br'
+    state.continental=sameRegion?state.continental:(st?.continental||Object.values(state.world).find(l=>l.continental?.[0]?.id==='ucl'&&next.leagueId!=='br')?.continental||buildContinentalForLeague(next.leagueId))
+    if(sameRegion)delete state.world[old.leagueId].continental
+    state.continental.forEach(normalizeContinental)
+    state.worldCups=st?.worldCups||{supercopa:null,intercontinental:null}
     delete state.world[next.leagueId]
   }
   state.userClubId=next.id
@@ -88,6 +93,7 @@ function changeClub(next){
   delete next.academy;delete next.ledger
   state.incomingOffers=[];state.jobOffers=[];state.watch=[];state.sacked=false;state.pressQuestion=null
   state.lastMatch=null;uiState.leagueSub='table'
+  syncSchedule()
   addNews('Novo desafio em '+next.name)
   activate(state)
 }
@@ -118,8 +124,6 @@ function afterRound(f,report){
   processRoundFinances(home)
   c.cash+=Math.round(c.fans*c.buildings.store*1350)
   recoverStamina()
-  if(state.round%2)advanceCupRound()
-  advanceContinentalRound(state.round)
   otherLeagues()
   processMedicalAndDiscipline()
   processTrainingAndPress()
@@ -127,6 +131,7 @@ function afterRound(f,report){
   processBoardAndJobs()
   state.lastMatch=report
   state.round++
+  syncSchedule()
   uiState.viewRound=Math.min(state.round+1,state.totalRounds)
   addNews(`Rodada ${state.round} · ${report.a} ${f.homeGoals} × ${f.awayGoals} ${report.b}`)
   if(Math.abs(delta)>=3||state.round===state.totalRounds)state.memories.unshift({season:state.season,text:state.news[0]})

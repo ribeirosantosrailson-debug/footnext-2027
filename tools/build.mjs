@@ -16,7 +16,7 @@ style.textContent=${json(css)}
 document.head.append(style)
 document.body.innerHTML=${json(load('layout.html'))}
 `
-const parts='world continental base saves desk season shortcuts storage career engine controls matchday broadcast manager editors tournaments ui init'.split(' ')
+const parts='world continental base saves desk season shortcuts storage career engine competitions controls matchday broadcast tournament-ui manager editors tournaments ui init'.split(' ')
 const code=prefix+parts.map(n=>'\n// '+n+'\n'+load(n+'.js')).join('\n')+'\nwindow.FootNext.ready(VERSION)\n})()\n'
 new Script(code)
 const sha256=createHash('sha256').update(code).digest('hex')
