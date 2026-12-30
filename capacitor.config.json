@@ -1,11 +1,7 @@
 {
   "appId": "com.footnext.manager2027",
   "appName": "FootNext 2027",
-  "webDir": "www",
-  "android": {
-    "backgroundColor": "#040916"
-  },
-  "server": {
-    "androidScheme": "https"
-  }
+  "webDir":"www",
+  "android": {"backgroundColor":"#090f17","allowMixedContent":false},
+  "server":{"androidScheme":"https"}
 }

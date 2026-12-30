@@ -1,0 +1,48 @@
+<div id="app" class="app-shell">
+  <header id="appHeader" class="sticky top-0 z-30 px-4 py-3 flex items-center justify-between border-b border-emerald-500/15 bg-[#06120d]/95 backdrop-blur-md">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div id="headerCrest" class="shrink-0"></div>
+      <div class="min-w-0">
+        <div id="headerTitle" class="font-extrabold text-sm leading-tight truncate text-emerald-50">FootNext 2027</div>
+        <div id="headerSubtitle" class="text-[11px] text-emerald-300/80 truncate">6 Ligas • 116 Clubes Reais</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <div id="headerSeasonBadge" class="hidden px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/25 text-[10px] font-bold text-emerald-300"></div>
+      <button id="modMenuBtn" type="button" title="Mod Menu" class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center text-sm active:scale-95 transition">🛠️</button>
+      <button id="savesModalBtn" type="button" title="Salvar / Carregar jogo" class="w-9 h-9 rounded-xl bg-emerald-950/80 border border-emerald-500/25 flex items-center justify-center text-sm active:scale-95 transition">💾</button>
+      <button id="soundToggleBtn" type="button" title="Ativar/desativar som" class="w-9 h-9 rounded-xl bg-emerald-950/80 border border-emerald-500/25 flex items-center justify-center text-sm active:scale-95 transition">🔊</button>
+    </div>
+  </header>
+
+  <main id="mainContent" class="flex-1 px-4 pt-3 pb-24 overflow-y-auto"></main>
+
+  <nav id="bottomNav" class="tab-bar hidden">
+    <div class="grid grid-cols-5 px-1 py-1.5">
+      <button type="button" data-tab="home" class="tab-btn active flex flex-col items-center gap-0.5 py-1">
+        <span class="tab-pill px-3 py-1 rounded-full text-base leading-none">🏠</span>
+        <span class="text-[10px] font-semibold">Início</span>
+      </button>
+      <button type="button" data-tab="squad" class="tab-btn flex flex-col items-center gap-0.5 py-1">
+        <span class="tab-pill px-3 py-1 rounded-full text-base leading-none">👕</span>
+        <span class="text-[10px] font-semibold">Elenco</span>
+      </button>
+      <button type="button" data-tab="league" class="tab-btn flex flex-col items-center gap-0.5 py-1">
+        <span class="tab-pill px-3 py-1 rounded-full text-base leading-none">🏆</span>
+        <span class="text-[10px] font-semibold">Liga</span>
+      </button>
+      <button type="button" data-tab="market" class="tab-btn relative flex flex-col items-center gap-0.5 py-1">
+        <span class="tab-pill relative px-3 py-1 rounded-full text-base leading-none">💼<span id="marketBadge" class="hidden absolute -top-1 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black leading-4 text-center shadow">0</span></span>
+        <span class="text-[10px] font-semibold">Mercado</span>
+      </button>
+      <button type="button" data-tab="club" class="tab-btn flex flex-col items-center gap-0.5 py-1">
+        <span class="tab-pill px-3 py-1 rounded-full text-base leading-none">🏟️</span>
+        <span class="text-[10px] font-semibold">Clube</span>
+      </button>
+    </div>
+  </nav>
+</div>
+
+<div id="modalRoot" class="hidden"></div>
+<div id="toastRoot"></div>
+<input id="importFileInput" type="file" accept=".json" class="hidden" />
